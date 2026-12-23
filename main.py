@@ -1,35 +1,144 @@
 import pygame
+
 pygame.init()
 pygame.mixer.init()
-PYGAME_DETECT_AVX2=1
-width=1536
-height=1536
-dim=height/12
-offset_x=(width-dim*8)/2
-offset_y=(height-dim*8)/2
+PYGAME_DETECT_AVX2 = 1
+
+width = 1536
+height = 1536
+dim = height / 12
+offset_x = (width - dim * 8) / 2
+offset_y = (height - dim * 8) / 2
+
+screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
+pygame.display.set_caption("Sah")
+
 move_sound = pygame.mixer.Sound("Asset/Move.mp3")
 check_sound = pygame.mixer.Sound("Asset/GenericNotify.mp3")
+
 smallFont = pygame.font.Font('freesansbold.ttf', 36)
 hugeFont = pygame.font.Font('freesansbold.ttf', 72)
 font = pygame.font.Font('freesansbold.ttf', 48)
 medFont = pygame.font.Font('freesansbold.ttf', 42)
-whiteTurn = font.render("White's Turn",True,(252,246,227))
-blackTurn = font.render("Black's Turn",True,(0,0,0))
-ch = medFont.render("Check!",True,(247,35,35))
-whiteWon = hugeFont.render("Checkmate White won!",True,(0,0,0))
-blackWon = hugeFont.render("Checkmate Black won!",True,(0,0,0))
-rst = font.render("Press R to restart",True,(0,0,0))
+boardFont = pygame.font.SysFont('Arial', 32, bold=True)
+
+whiteTurn = font.render("White's Turn", True, (252, 246, 227))
+blackTurn = font.render("Black's Turn", True, (0, 0, 0))
+ch = medFont.render("Check!", True, (247, 35, 35))
+whiteWon = hugeFont.render("Checkmate White won!", True, (0, 0, 0))
+blackWon = hugeFont.render("Checkmate Black won!", True, (0, 0, 0))
+stalemateMsg = hugeFont.render("Stalemate! Draw.", True, (0, 0, 0))
+rst = font.render("Press R to restart", True, (0, 0, 0))
+promo_label = font.render("Promote to:", True, (0, 0, 0))
+
 box = whiteTurn.get_rect()
-box.center=(width/2,offset_y/2)
+box.center = (width / 2, offset_y / 2)
 chBox = ch.get_rect()
-chBox.center=(width/2,offset_y/2*1.5)
+chBox.center = (width / 2, offset_y / 2 * 1.5)
 endBox = whiteWon.get_rect()
-endBox.center=(width/2,height/2)
+endBox.center = (width / 2, height / 2)
 rstBox = rst.get_rect()
-rstBox.center=(width/2,offset_y)
-boardFont = pygame.font.SysFont('Arial', 32,bold=True)
-columns=['A','B','C','D','E','F','G','H']
-rows=['8','7','6','5','4','3','2','1']
+rstBox.center = (width / 2, offset_y)
+
+columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+rows = ['8', '7', '6', '5', '4', '3', '2', '1']
+
+col_labels = [boardFont.render(c, True, (0, 0, 0)) for c in columns]
+row_labels = [boardFont.render(r, True, (0, 0, 0)) for r in rows]
+col_label_rects = []
+row_label_rects = []
+
+
+def build_label_rects():
+    global col_label_rects, row_label_rects
+    col_label_rects = [
+        col_labels[i].get_rect(center=(offset_x + i * dim + dim / 2, offset_y + dim * 8 + dim * 0.5))
+        for i in range(8)
+    ]
+    row_label_rects = [
+        row_labels[i].get_rect(center=(offset_x - dim * 0.5, offset_y + i * dim + dim / 2))
+        for i in range(8)
+    ]
+
+
+build_label_rects()
+
+menu_title = hugeFont.render("Chess", True, (230, 210, 140))
+menu_subtitle = smallFont.render("Select Time Control", True, (200, 200, 200))
+menu_hint = smallFont.render("Click a mode to start", True, (120, 120, 140))
+menu_btn_surfs = [
+    {
+        "lbl_norm": font.render(name, True, (230, 220, 180)),
+        "lbl_hov": font.render(name, True, (20, 20, 20)),
+        "sub_norm": smallFont.render(sub_text, True, (160, 160, 160)),
+        "sub_hov": smallFont.render(sub_text, True, (40, 40, 40)),
+    }
+    for name, sub_text in [("Bullet", "1 minute"), ("Rapid", "5 minutes"), ("Standard", "10 minutes")]
+]
+
+RAW_IMAGES = {}
+
+
+def load_image(path):
+    if path not in RAW_IMAGES:
+        RAW_IMAGES[path] = pygame.image.load(path).convert_alpha()
+    return RAW_IMAGES[path]
+
+
+PROMO_OPTIONS = ["regina", "tura", "nebun", "cal"]
+PROMO_PATHS = {
+    "white": ["Asset/white-queen.png", "Asset/white-rook.png", "Asset/white-bishop.png", "Asset/white-knight.png"],
+    "black": ["Asset/black-queen.png", "Asset/black-rook.png", "Asset/black-bishop.png", "Asset/black-knight.png"],
+}
+PROMO_IMAGES = {
+    color: [pygame.transform.scale(load_image(path), (80, 80)) for path in paths]
+    for color, paths in PROMO_PATHS.items()
+}
+
+try:
+    menu_wk_raw = load_image("Asset/white-king.png")
+    menu_bk_raw = load_image("Asset/black-king.png")
+except Exception:
+    menu_wk_raw = None
+    menu_bk_raw = None
+
+menu_wk = None
+menu_bk = None
+
+
+def build_menu_assets():
+    global menu_wk, menu_bk
+    if menu_wk_raw is not None and menu_bk_raw is not None:
+        icon_size = max(1, int(min(width, height) * 0.07))
+        menu_wk = pygame.transform.scale(menu_wk_raw, (icon_size, icon_size))
+        menu_bk = pygame.transform.scale(menu_bk_raw, (icon_size, icon_size))
+
+
+build_menu_assets()
+
+
+def build_glow_surface(size, color=(255, 0, 0), glow_thickness=75):
+    surf = pygame.Surface(size, pygame.SRCALPHA)
+    screen_w, screen_h = size
+    r, g, b = color
+    for i in range(glow_thickness):
+        inset_rect = pygame.Rect(i, i, screen_w - (i * 2), screen_h - (i * 2))
+        if inset_rect.width <= 0 or inset_rect.height <= 0:
+            break
+        alpha = int(255 - (255 * (i / glow_thickness)))
+        pygame.draw.rect(surf, (r, g, b, alpha), inset_rect, width=1)
+    return surf
+
+
+def build_promo_overlay(size):
+    overlay = pygame.Surface(size, pygame.SRCALPHA)
+    overlay.fill((0, 0, 0, 140))
+    return overlay
+
+
+glow_surface = build_glow_surface((width, height), (255, 0, 0), glow_thickness=75)
+promo_overlay = build_promo_overlay((width, height))
+
 TIME_OPTIONS = [
     ("Bullet", "1 min", 60),
     ("Rapid", "5 min", 300),
@@ -41,392 +150,414 @@ black_time = CLOCK_TIME
 last_tick = pygame.time.get_ticks()
 time_out = None
 
+last_white_sec = None
+last_black_sec = None
+wt_surf = None
+bt_surf = None
+wt_rect = None
+wt_bg_rect = None
+bt_rect = None
+bt_bg_rect = None
+
+
 class square(pygame.sprite.Sprite):
-    def __init__(self,color,x,y):
+    def __init__(self, color, x, y):
         super().__init__()
         self.color = color
-        self.surf=pygame.Surface((dim,dim))
-        if self.color=="black":
-            self.surf.fill((94,94,112))
+        self.surf = pygame.Surface((dim, dim))
+        if self.color == "black":
+            self.surf.fill((94, 94, 112))
         else:
-            self.surf.fill((255,255,255))
+            self.surf.fill((255, 255, 255))
         self.rect = self.surf.get_rect()
         self.rect.topleft = (x, y)
 
     def updateColor(self):
-        self.surf.fill((245,88,99))
+        self.surf.fill((245, 88, 99))
 
     def resetColor(self):
-        if self.color=="black":
-            self.surf.fill((94,94,112))
+        if self.color == "black":
+            self.surf.fill((94, 94, 112))
         else:
-            self.surf.fill((255,255,255))
+            self.surf.fill((255, 255, 255))
 
 
 class Piece(pygame.sprite.Sprite):
-    def __init__(self, color, piece_type, image_path, col, row, offset_x=(width-dim*8)/2, offset_y=(height-dim*8)/2):
+    def __init__(self, color, piece_type, image_path, col, row, offset_x=None, offset_y=None):
         super().__init__()
-        self.image = pygame.image.load(image_path).convert_alpha()
         self.color = color
         self.piece_type = piece_type
-        self.moved=False
+        self.moved = False
         self.col = col
         self.row = row
         self.dim = dim
-        self.offset_x = offset_x
-        self.offset_y = offset_y
+        self.offset_x = (width - dim * 8) / 2 if offset_x is None else offset_x
+        self.offset_y = (height - dim * 8) / 2 if offset_y is None else offset_y
         self.image_path = image_path
-        self.image = pygame.transform.scale(self.image, (int(dim), int(dim)))
+        self.image = pygame.transform.scale(load_image(image_path), (int(dim), int(dim)))
         self.rect = self.image.get_rect()
         self.updatePosition()
 
     def updatePosition(self):
-        x_pos=self.offset_x+(self.col*self.dim)
-        y_pos=self.offset_y+(self.row*self.dim)
-        self.rect.center=(x_pos+self.dim//2,y_pos+self.dim//2)
+        x_pos = self.offset_x + (self.col * self.dim)
+        y_pos = self.offset_y + (self.row * self.dim)
+        self.rect.center = (x_pos + self.dim // 2, y_pos + self.dim // 2)
 
-tab=[]
+
+tab = []
 for row in range(8):
-    cur=[]
+    cur = []
     for col in range(8):
-        x_pos=offset_x+col*dim
-        y_pos=offset_y+row*dim
-        if(row+col)%2==0:
-            color="white"
-        else:
-            color="black"
-        patrat=square(color,x_pos,y_pos)
+        x_pos = offset_x + col * dim
+        y_pos = offset_y + row * dim
+        color = "white" if (row + col) % 2 == 0 else "black"
+        patrat = square(color, x_pos, y_pos)
         cur.append(patrat)
     tab.append(cur)
-
-pionNegru=pygame.image.load("Asset/black-pawn.png")
-regeNegru=pygame.image.load("Asset/black-king.png")
-reginaNeagra=pygame.image.load("Asset/black-queen.png")
-nebunNegru=pygame.image.load("Asset/black-bishop.png")
-calNegru=pygame.image.load("Asset/black-knight.png")
-turaNeagra=pygame.image.load("Asset/black-rook.png")
-pionAlb=pygame.image.load("Asset/white-pawn.png")
-regeAlb=pygame.image.load("Asset/white-king.png")
-reginaAlba=pygame.image.load("Asset/white-queen.png")
-nebunAlb=pygame.image.load("Asset/white-bishop.png")
-calAlb=pygame.image.load("Asset/white-knight.png")
-turaAlba=pygame.image.load("Asset/white-rook.png")
-
-screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
-pygame.display.set_caption("Sah")
 
 timer = pygame.time.Clock()
 fps = 60
 
-allPiece=pygame.sprite.Group()
+allPiece = pygame.sprite.Group()
+
+
 def setPieces():
     for col in range(8):
-        pionN=Piece("black","pion","Asset/black-pawn.png",col,1,offset_x,offset_y)
-        pionA=Piece("white","pion","Asset/white-pawn.png",col,6,offset_x,offset_y)
+        pionN = Piece("black", "pion", "Asset/black-pawn.png", col, 1, offset_x, offset_y)
+        pionA = Piece("white", "pion", "Asset/white-pawn.png", col, 6, offset_x, offset_y)
         allPiece.add(pionN)
         allPiece.add(pionA)
     for col in range(8):
-        if col==0 or col==7:
-            turaN=Piece("black","tura","Asset/black-rook.png",col,0,offset_x,offset_y)
-            turaA=Piece("white","tura","Asset/white-rook.png",col,7,offset_x,offset_y)
+        if col == 0 or col == 7:
+            turaN = Piece("black", "tura", "Asset/black-rook.png", col, 0, offset_x, offset_y)
+            turaA = Piece("white", "tura", "Asset/white-rook.png", col, 7, offset_x, offset_y)
             allPiece.add(turaN)
             allPiece.add(turaA)
-        elif col==1 or col==6:
-            calN=Piece("black","cal","Asset/black-knight.png",col,0,offset_x,offset_y)
-            calA=Piece("white","cal","Asset/white-knight.png",col,7,offset_x,offset_y)
+        elif col == 1 or col == 6:
+            calN = Piece("black", "cal", "Asset/black-knight.png", col, 0, offset_x, offset_y)
+            calA = Piece("white", "cal", "Asset/white-knight.png", col, 7, offset_x, offset_y)
             allPiece.add(calN)
             allPiece.add(calA)
-        elif col==2 or col==5:
-            nebunN=Piece("black","nebun","Asset/black-bishop.png",col,0,offset_x,offset_y)
-            nebunA=Piece("white","nebun","Asset/white-bishop.png",col,7,offset_x,offset_y)
+        elif col == 2 or col == 5:
+            nebunN = Piece("black", "nebun", "Asset/black-bishop.png", col, 0, offset_x, offset_y)
+            nebunA = Piece("white", "nebun", "Asset/white-bishop.png", col, 7, offset_x, offset_y)
             allPiece.add(nebunN)
             allPiece.add(nebunA)
-        elif col==4:
-            regeN=Piece("black","rege","Asset/black-king.png",col,0,offset_x,offset_y)
-            regeA=Piece("white","rege","Asset/white-king.png",col,7,offset_x,offset_y)
+        elif col == 4:
+            regeN = Piece("black", "rege", "Asset/black-king.png", col, 0, offset_x, offset_y)
+            regeA = Piece("white", "rege", "Asset/white-king.png", col, 7, offset_x, offset_y)
             allPiece.add(regeN)
             allPiece.add(regeA)
-        elif col==3:
-            reginaN=Piece("black","regina","Asset/black-queen.png",col,0,offset_x,offset_y)
-            reginaA=Piece("white","regina","Asset/white-queen.png",col,7,offset_x,offset_y)
+        elif col == 3:
+            reginaN = Piece("black", "regina", "Asset/black-queen.png", col, 0, offset_x, offset_y)
+            reginaA = Piece("white", "regina", "Asset/white-queen.png", col, 7, offset_x, offset_y)
             allPiece.add(reginaN)
             allPiece.add(reginaA)
 
 
-def draw_inner_glow(screen, color, glow_thickness=40):
-    glow_surface = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
-    screen_w, screen_h = screen.get_size()
-    r, g, b = color
-    for i in range(glow_thickness):
-        alpha = int(255 - (255 * (i / glow_thickness)))
-        inset_rect = pygame.Rect(
-            i,
-            i,
-            screen_w - (i * 2),
-            screen_h - (i * 2)
-        )
-        pygame.draw.rect(glow_surface, (r, g, b, alpha), inset_rect, width=1)
-    screen.blit(glow_surface, (0, 0))
-
-def check(color):
-    for p in allPiece:
-        if p.piece_type=="rege" and p.color==color:
-            Reg=p
-            break
-    for p in allPiece:
-        if p!=Reg and p.color!=color:
-            if checkMove(p,Reg.col,Reg.row,simulate=True):
-                return True
-
 def squareAttacked(col, row, byColor):
     for p in allPiece:
-        if p.color == byColor:
+        if p.color != byColor:
+            continue
+        if p.piece_type == "pion":
+            direction = -1 if byColor == "white" else 1
+            if p.row + direction == row and abs(p.col - col) == 1:
+                return True
+        elif p.piece_type == "rege":
+            if abs(p.col - col) <= 1 and abs(p.row - row) <= 1 and not (p.col == col and p.row == row):
+                return True
+        else:
             if checkMove(p, col, row, simulate=True):
                 return True
     return False
 
+
+def check(color):
+    Reg = None
+    for p in allPiece:
+        if p.piece_type == "rege" and p.color == color:
+            Reg = p
+            break
+    if Reg is None:
+        return False
+    enemy = "black" if color == "white" else "white"
+    return squareAttacked(Reg.col, Reg.row, enemy)
+
+
+def get_castling_rook(king, target_col, target_row):
+    if king.moved or target_row != king.row:
+        return None
+    if target_col == king.col - 2:
+        rook_col = 0
+        empty_cols = (1, 2, 3)
+        safe_cols = (king.col, king.col - 1, king.col - 2)
+    elif target_col == king.col + 2:
+        rook_col = 7
+        empty_cols = (5, 6)
+        safe_cols = (king.col, king.col + 1, king.col + 2)
+    else:
+        return None
+
+    rook = None
+    for p in allPiece:
+        if p.row == king.row:
+            if p.col in empty_cols:
+                return None
+            if p.col == rook_col and p.piece_type == "tura" and p.color == king.color and not p.moved:
+                rook = p
+    if rook is None:
+        return None
+
+    enemy = "black" if king.color == "white" else "white"
+    if any(squareAttacked(c, king.row, enemy) for c in safe_cols):
+        return None
+    return rook
+
+
 def checkMate(color):
-    Mate = True
     for p in list(allPiece):
-        if p.color == color:
-            for i in range(8):
-                for j in range(8):
-                    if checkMove(p, i, j, simulate=True):
-                        oldX, oldY = p.col, p.row
-                        victim = None
+        if p.color != color:
+            continue
+        for i in range(8):
+            for j in range(8):
+                if checkMove(p, i, j, simulate=True):
+                    oldX, oldY = p.col, p.row
+                    victim = None
+                    for other in allPiece:
+                        if other.col == i and other.row == j and other != p:
+                            victim = other
+                            break
+                    if victim is None and p.piece_type == "pion" and oldX != i:
                         for other in allPiece:
-                            if other.col == i and other.row == j and other != p:
+                            if (
+                                other.piece_type == "pion"
+                                and other.color != color
+                                and other.moved
+                                and other.col == i
+                                and other.row == oldY
+                            ):
                                 victim = other
                                 break
-                        if victim:
-                            victim.kill()
-                        p.col, p.row = i, j
-                        if not check(color):
-                            Mate = False
-                        p.col, p.row = oldX, oldY
-                        if victim:
-                            allPiece.add(victim)
-                        if not Mate:
-                            return False
-    return Mate
-def checkMove(piece,col,row,simulate=False):
-    if piece.col==col and piece.row==row:
-        return False
-    if piece.piece_type=="pion":
-        if piece.color=="white":
-            if abs(piece.col-col)==1:
-                if row==piece.row-1:
-                    for p in allPiece:
-                        if p.color=="black" and p.row==row and p.col==col:
-                            return True
-                        if p.piece_type=="pion" and p.color=="black" and p.moved==True and p.col==col and p.row==row+1:
-                            return True
-                    return False
-                else:
-                    return False
-            elif piece.col==col:
-                if piece.row==6:
-                    if row==5 or row==4:
-                        for p in allPiece:
-                            if (p!=piece and p.col==col and (p.row==row or p.row==row+1)):
-                                return False
-                        if row==4 and not simulate:
-                            piece.moved=True
-                        return True
-                    else:
+                    if victim:
+                        victim.kill()
+                    p.col, p.row = i, j
+                    safe = not check(color)
+                    p.col, p.row = oldX, oldY
+                    if victim:
+                        allPiece.add(victim)
+                    if safe:
                         return False
-                else:
-                    if row==piece.row-1:
+    return True
+
+
+def update_game_status():
+    global inCheck, mated, winner_msg, winner_rect
+    inCheck = check(turn)
+    if inCheck:
+        check_sound.play()
+    if checkMate(turn):
+        mated = True
+        if inCheck:
+            winner_msg = blackWon if turn == "white" else whiteWon
+        else:
+            winner_msg = stalemateMsg
+        winner_rect = winner_msg.get_rect(center=(width / 2, height / 2))
+
+
+def checkMove(piece, col, row, simulate=False):
+    if piece.col == col and piece.row == row:
+        return False
+    if piece.piece_type == "pion":
+        if piece.color == "white":
+            if abs(piece.col - col) == 1:
+                if row == piece.row - 1:
+                    target_occupied = False
+                    for p in allPiece:
+                        if p.row == row and p.col == col:
+                            if p.color == "black":
+                                return True
+                            target_occupied = True
+                    if not target_occupied:
                         for p in allPiece:
-                            if p.col==col and p.row==row:
-                                return False
-                        return True
-            else:
+                            if p.piece_type == "pion" and p.color == "black" and p.moved and p.col == col and p.row == row + 1:
+                                return True
+                    return False
                 return False
+            elif piece.col == col:
+                if piece.row == 6 and row in (5, 4):
+                    for p in allPiece:
+                        if p != piece and p.col == col and (p.row == row or (row == 4 and p.row == 5)):
+                            return False
+                    return True
+                elif row == piece.row - 1:
+                    for p in allPiece:
+                        if p.col == col and p.row == row:
+                            return False
+                    return True
+                return False
+            return False
         else:
             if abs(piece.col - col) == 1:
                 if row == piece.row + 1:
+                    target_occupied = False
                     for p in allPiece:
-                        if p.color == "white" and p.row == row and p.col == col:
-                            return True
-                        if p.piece_type=="pion" and p.color=="white" and p.moved==True and p.col==col and p.row==row-1:
-                            return True
+                        if p.row == row and p.col == col:
+                            if p.color == "white":
+                                return True
+                            target_occupied = True
+                    if not target_occupied:
+                        for p in allPiece:
+                            if p.piece_type == "pion" and p.color == "white" and p.moved and p.col == col and p.row == row - 1:
+                                return True
                     return False
-                else:
-                    return False
+                return False
             elif piece.col == col:
-                if piece.row == 1:
-                    if row == 2 or row == 3:
-                        for p in allPiece:
-                            if (p!=piece and p.col==col and (p.row==row or p.row==row-1)):
-                                return False
-                        if row==3 and not simulate:
-                            piece.moved=True
-                        return True
-                    else:
-                        return False
-                else:
-                    if row == piece.row + 1:
-                        for p in allPiece:
-                            if p.col==col and p.row==row:
-                                return False
-                        return True
-            else:
-                return False
-    elif piece.piece_type=="tura":
-        if piece.col==col:
-            if row<piece.row:
-                for p in allPiece:
-                    if p.col==piece.col and p.row>row and p.row<piece.row:
-                        return False
-                    if p.row==row and p.col==col:
-                        if p.color==piece.color:
-                            return False
-                return True
-            if row>piece.row:
-                for p in allPiece:
-                    if p.col==piece.col and p.row>piece.row and p.row<row:
-                        return False
-                    if p.row==row and p.col==col:
-                        if p.color==piece.color:
-                            return False
-                return True
-        elif piece.row==row:
-            if col<piece.col:
-                for p in allPiece:
-                    if p.row==piece.row and p.col>col and p.col<piece.col:
-                        return False
-                    if p.row==row and p.col==col:
-                        if p.color==piece.color:
-                            return False
-                return True
-            if col>piece.col:
-                for p in allPiece:
-                    if p.row==piece.row and p.col>piece.col and p.col<col:
-                        return False
-                    if p.row==row and p.col==col:
-                        if p.color==piece.color:
-                            return False
-                return True
-        else:
-            return False
-    elif piece.piece_type=="cal":
-        xMove=abs(piece.col-col)
-        yMove=abs(piece.row-row)
-        if (xMove==2 and yMove==1) or (xMove==1 and yMove==2):
-            for p in allPiece:
-                if p.col==col and p.row==row:
-                    if piece.color==p.color:
-                        return False
-                    else:
-                        return True
-            return True
-        else:
-            return False
-    elif piece.piece_type=="nebun":
-        maxrow=max(piece.row,row)
-        maxcol=max(piece.col,col)
-        minrow=min(piece.row,row)
-        mincol=min(piece.col,col)
-        if abs(piece.col-col)==abs(piece.row-row):
-            for p in allPiece:
-                if p.row<maxrow and p.row>minrow and p.col<maxcol and p.col>mincol:
-                    if abs(piece.col-p.col)==abs(piece.row-p.row):
-                        return False
-                if p.row==row and p.col==col:
-                    if p.color==piece.color:
-                        return False
-            return True
-        else:
-            return False
-    elif piece.piece_type=="rege":
-        if abs(piece.row-row)>1 or abs(piece.col-col)>1:
-            if simulate==True:
-                return False
-            if piece.moved==True:
-                return False
-            else:
-                enemy = "black" if piece.color == "white" else "white"
-                if squareAttacked(piece.col, piece.row, enemy):
-                    return False
-                rookS = None
-                if col==piece.col-2:
-                    if squareAttacked(piece.col - 1, piece.row, enemy):
-                        return False
+                if piece.row == 1 and row in (2, 3):
                     for p in allPiece:
-                        if p.piece_type=="tura" and p.col==piece.col-4 and p.moved==False:
-                            rookS=p
-                        elif p.col<piece.col and p.col>0 and p.row==piece.row:
+                        if p != piece and p.col == col and (p.row == row or (row == 3 and p.row == 2)):
                             return False
-                    if rookS==None:
-                        return False
-                    else:
-                        rookS.col=rookS.col+3
-                        rookS.updatePosition()
-                        return True
-                elif col==piece.col+2:
-                    if squareAttacked(piece.col + 1, piece.row, enemy):
-                        return False
+                    return True
+                elif row == piece.row + 1:
                     for p in allPiece:
-                        if p.piece_type=="tura" and p.col==piece.col+3 and p.moved==False:
-                            rookS=p
-                        elif p.col>piece.col and p.col<7 and p.row==piece.row:
+                        if p.col == col and p.row == row:
                             return False
-                    if rookS==None:
+                    return True
+                return False
+            return False
+    elif piece.piece_type == "tura":
+        if piece.col == col:
+            if row < piece.row:
+                for p in allPiece:
+                    if p.col == piece.col and p.row > row and p.row < piece.row:
                         return False
-                    else:
-                        rookS.col=rookS.col-2
-                        rookS.updatePosition()
-                        return True
-        else:
+                    if p.row == row and p.col == col:
+                        if p.color == piece.color:
+                            return False
+                return True
+            if row > piece.row:
+                for p in allPiece:
+                    if p.col == piece.col and p.row > piece.row and p.row < row:
+                        return False
+                    if p.row == row and p.col == col:
+                        if p.color == piece.color:
+                            return False
+                return True
+        elif piece.row == row:
+            if col < piece.col:
+                for p in allPiece:
+                    if p.row == piece.row and p.col > col and p.col < piece.col:
+                        return False
+                    if p.row == row and p.col == col:
+                        if p.color == piece.color:
+                            return False
+                return True
+            if col > piece.col:
+                for p in allPiece:
+                    if p.row == piece.row and p.col > piece.col and p.col < col:
+                        return False
+                    if p.row == row and p.col == col:
+                        if p.color == piece.color:
+                            return False
+                return True
+        return False
+    elif piece.piece_type == "cal":
+        xMove = abs(piece.col - col)
+        yMove = abs(piece.row - row)
+        if (xMove == 2 and yMove == 1) or (xMove == 1 and yMove == 2):
             for p in allPiece:
-                if p.row==row and p.col==col:
-                    if p.color==piece.color:
+                if p.col == col and p.row == row:
+                    if piece.color == p.color:
                         return False
                     else:
                         return True
             return True
-    elif piece.piece_type=="regina":
+        return False
+    elif piece.piece_type == "nebun":
         maxrow = max(piece.row, row)
         maxcol = max(piece.col, col)
         minrow = min(piece.row, row)
         mincol = min(piece.col, col)
-        if abs(piece.col-col)==abs(piece.row-row):
+        if abs(piece.col - col) == abs(piece.row - row):
             for p in allPiece:
-                if p.row<maxrow and p.row>minrow and p.col<maxcol and p.col>mincol:
-                    if abs(piece.col-p.col)==abs(piece.row-p.row):
+                if p.row < maxrow and p.row > minrow and p.col < maxcol and p.col > mincol:
+                    if abs(piece.col - p.col) == abs(piece.row - p.row):
                         return False
-                if p.row==row and p.col==col:
-                    if p.color==piece.color:
+                if p.row == row and p.col == col:
+                    if p.color == piece.color:
                         return False
             return True
-        elif col==piece.col:
-            for p in allPiece:
-                if p.row<maxrow and p.row>minrow and p.col==piece.col:
+        return False
+    elif piece.piece_type == "rege":
+        if abs(piece.row - row) > 1 or abs(piece.col - col) > 1:
+            if simulate:
+                return False
+            return get_castling_rook(piece, col, row) is not None
+        for p in allPiece:
+            if p.row == row and p.col == col:
+                if p.color == piece.color:
                     return False
-                if p.row==row and p.col==col:
-                    if p.color==piece.color:
-                        return False
-            return True
-        elif row==piece.row:
+                else:
+                    return True
+        return True
+    elif piece.piece_type == "regina":
+        maxrow = max(piece.row, row)
+        maxcol = max(piece.col, col)
+        minrow = min(piece.row, row)
+        mincol = min(piece.col, col)
+        if abs(piece.col - col) == abs(piece.row - row):
             for p in allPiece:
-                if p.col<maxcol and p.col>mincol and p.row==piece.row:
-                    return False
-                if p.row==row and p.col==col:
-                    if p.color==piece.color:
+                if p.row < maxrow and p.row > minrow and p.col < maxcol and p.col > mincol:
+                    if abs(piece.col - p.col) == abs(piece.row - p.row):
+                        return False
+                if p.row == row and p.col == col:
+                    if p.color == piece.color:
                         return False
             return True
-        else:
-            return False
+        elif col == piece.col:
+            for p in allPiece:
+                if p.row < maxrow and p.row > minrow and p.col == piece.col:
+                    return False
+                if p.row == row and p.col == col:
+                    if p.color == piece.color:
+                        return False
+            return True
+        elif row == piece.row:
+            for p in allPiece:
+                if p.col < maxcol and p.col > mincol and p.row == piece.row:
+                    return False
+                if p.row == row and p.col == col:
+                    if p.color == piece.color:
+                        return False
+            return True
+        return False
+    return False
+
+
 def rebuild_layout():
     global dim, offset_x, offset_y, box, chBox, endBox, rstBox, width, height
+    global glow_surface, promo_overlay, winner_rect, wt_rect, wt_bg_rect, bt_rect, bt_bg_rect
     dim = min(width, height) / 12
     offset_x = (width - dim * 8) / 2
     offset_y = (height - dim * 8) / 2
     box.center = (width / 2, offset_y / 2)
-    chBox.center = (width / 2, offset_y / 2 * 3)
+    chBox.center = (width / 2, offset_y / 2 * 1.5)
     endBox.center = (width / 2, height / 2)
     rstBox.center = (width / 2, offset_y / 2)
+
+    build_label_rects()
+    build_menu_assets()
+    glow_surface = build_glow_surface((width, height), (255, 0, 0), glow_thickness=75)
+    promo_overlay = build_promo_overlay((width, height))
+
+    if winner_msg is not None:
+        winner_rect = winner_msg.get_rect(center=(width / 2, height / 2))
+    if wt_surf is not None:
+        wt_rect = wt_surf.get_rect(bottomright=(offset_x + dim * 10, offset_y + dim * 8))
+        wt_bg_rect = wt_rect.inflate(20, 10)
+    if bt_surf is not None:
+        bt_rect = bt_surf.get_rect(topright=(offset_x + dim * 10, offset_y))
+        bt_bg_rect = bt_rect.inflate(20, 10)
+
     for r in range(8):
         for c in range(8):
             sq = tab[r][c]
@@ -437,38 +568,31 @@ def rebuild_layout():
         p.dim = dim
         p.offset_x = offset_x
         p.offset_y = offset_y
-        img = pygame.image.load(p.image_path).convert_alpha()
-        p.image = pygame.transform.scale(img, (int(dim), int(dim)))
+        p.image = pygame.transform.scale(load_image(p.image_path), (int(dim), int(dim)))
         p.rect = p.image.get_rect()
         p.updatePosition()
 
+
 def drawPromotionMenu(color):
-    options = ["regina", "tura", "nebun", "cal"]
-    images = {
-        "white": ["Asset/white-queen.png", "Asset/white-rook.png", "Asset/white-bishop.png", "Asset/white-knight.png"],
-        "black": ["Asset/black-queen.png", "Asset/black-rook.png", "Asset/black-bishop.png", "Asset/black-knight.png"],
-    }
-    overlay = pygame.Surface((width, height), pygame.SRCALPHA)
-    overlay.fill((0, 0, 0, 140))
-    screen.blit(overlay, (0, 0))
+    screen.blit(promo_overlay, (0, 0))
     box_w, box_h = 500, 160
     box_x = width // 2 - box_w // 2
     box_y = height // 2 - box_h // 2
     pygame.draw.rect(screen, (240, 235, 220), (box_x, box_y, box_w, box_h), border_radius=16)
     pygame.draw.rect(screen, (100, 100, 100), (box_x, box_y, box_w, box_h), width=2, border_radius=16)
-    label = font.render("Promote to:", True, (0, 0, 0))
-    screen.blit(label, (box_x + box_w // 2 - label.get_width() // 2, box_y + 10))
-    for i, img_path in enumerate(images[color]):
-        img = pygame.image.load(img_path).convert_alpha()
-        img = pygame.transform.scale(img, (80, 80))
+    screen.blit(promo_label, (box_x + box_w // 2 - promo_label.get_width() // 2, box_y + 10))
+    for i, img in enumerate(PROMO_IMAGES[color]):
         ix = box_x + 20 + i * 115
         iy = box_y + 65
         screen.blit(img, (ix, iy))
+
 
 def format_time(seconds):
     seconds = max(0, int(seconds))
     m, s = divmod(seconds, 60)
     return f"{m:02d}:{s:02d}"
+
+
 def get_menu_button_rects():
     btn_w = int(width * 0.28)
     btn_h = int(height * 0.10)
@@ -488,33 +612,19 @@ def draw_menu(hovered_index):
     for r in range(height // tile + 1):
         for c in range(width // tile + 1):
             if (r + c) % 2 == 0:
-                pygame.draw.rect(screen, (38, 44, 62),
-                                 (c * tile, r * tile, tile, tile))
+                pygame.draw.rect(screen, (38, 44, 62), (c * tile, r * tile, tile, tile))
     panel_w = int(width * 0.55)
     panel_h = int(height * 0.22)
     panel_x = width // 2 - panel_w // 2
     panel_y = int(height * 0.14)
     pygame.draw.rect(screen, (50, 57, 80), (panel_x, panel_y, panel_w, panel_h), border_radius=24)
     pygame.draw.rect(screen, (180, 160, 100), (panel_x, panel_y, panel_w, panel_h), width=3, border_radius=24)
-    title = hugeFont.render("Chess", True, (230, 210, 140))
-    screen.blit(title, (width // 2 - title.get_width() // 2, panel_y + 20))
-    subtitle = smallFont.render("Select Time Control", True, (200, 200, 200))
-    screen.blit(subtitle, (width // 2 - subtitle.get_width() // 2, panel_y + panel_h - 55))
-    try:
-        wk = pygame.image.load("Asset/white-king.png").convert_alpha()
-        bk = pygame.image.load("Asset/black-king.png").convert_alpha()
-        icon_size = int(min(width, height) * 0.07)
-        wk = pygame.transform.scale(wk, (icon_size, icon_size))
-        bk = pygame.transform.scale(bk, (icon_size, icon_size))
-        screen.blit(bk, (panel_x + 20, panel_y + 18))
-        screen.blit(wk, (panel_x + panel_w - icon_size - 20, panel_y + 18))
-    except Exception:
-        pass
+    screen.blit(menu_title, (width // 2 - menu_title.get_width() // 2, panel_y + 20))
+    screen.blit(menu_subtitle, (width // 2 - menu_subtitle.get_width() // 2, panel_y + panel_h - 55))
+    if menu_bk is not None and menu_wk is not None:
+        screen.blit(menu_bk, (panel_x + 20, panel_y + 18))
+        screen.blit(menu_wk, (panel_x + panel_w - menu_wk.get_width() - 20, panel_y + 18))
     rects = get_menu_button_rects()
-    emoji_map = ["⚡", "🏃", "🎯"]
-    label_map = ["Bullet", "Rapid", "Standard"]
-    sub_map = ["1 minute", "5 minutes", "10 minutes"]
-
     for i, rect in enumerate(rects):
         is_hov = (i == hovered_index)
         shadow_rect = rect.move(4, 6)
@@ -522,49 +632,58 @@ def draw_menu(hovered_index):
         if is_hov:
             bg_color = (180, 155, 80)
             border_color = (240, 210, 120)
-            text_color = (20, 20, 20)
+            lbl = menu_btn_surfs[i]["lbl_hov"]
+            sub = menu_btn_surfs[i]["sub_hov"]
         else:
             bg_color = (55, 63, 88)
             border_color = (120, 110, 70)
-            text_color = (230, 220, 180)
+            lbl = menu_btn_surfs[i]["lbl_norm"]
+            sub = menu_btn_surfs[i]["sub_norm"]
         pygame.draw.rect(screen, bg_color, rect, border_radius=18)
         pygame.draw.rect(screen, border_color, rect, width=3, border_radius=18)
-        lbl = font.render(label_map[i], True, text_color)
-        screen.blit(lbl, (rect.centerx - lbl.get_width() // 2,
-                          rect.top + int(rect.height * 0.15)))
-        sub = smallFont.render(sub_map[i], True,
-                               (40, 40, 40) if is_hov else (160, 160, 160))
-        screen.blit(sub, (rect.centerx - sub.get_width() // 2,
-                          rect.top + int(rect.height * 0.58)))
-    hint = smallFont.render("Click a mode to start", True, (120, 120, 140))
-    screen.blit(hint, (width // 2 - hint.get_width() // 2, int(height * 0.72)))
+        screen.blit(lbl, (rect.centerx - lbl.get_width() // 2, rect.top + int(rect.height * 0.15)))
+        screen.blit(sub, (rect.centerx - sub.get_width() // 2, rect.top + int(rect.height * 0.58)))
+    screen.blit(menu_hint, (width // 2 - menu_hint.get_width() // 2, int(height * 0.72)))
+
+
 def reset_game(time):
-    global turn, selectedPiece, squareSel, previousPiece, inCheck, mated, dragging, original_col, original_row,promoting,promotingPawn,promotingColor,white_time,black_time,last_tick,time_out,in_menu
+    global turn, selectedPiece, squareSel, previousPiece, inCheck, mated, dragging
+    global original_col, original_row, promoting, promotionPawn, promotionColor
+    global white_time, black_time, last_tick, time_out, in_menu
+    global winner_msg, winner_rect, last_white_sec, last_black_sec
     turn = "white"
-    CLOCK_TIME=time
+    CLOCK_TIME = time
     inCheck = False
     mated = False
+    winner_msg = None
+    winner_rect = None
     promoting = False
     promotionPawn = None
     promotionColor = None
-    if squareSel != None:
+    if squareSel is not None:
         squareSel.resetColor()
     squareSel = None
     selectedPiece = None
     previousPiece = None
     dragging = False
-    in_menu=False
+    in_menu = False
     original_col = 0
     original_row = 0
     white_time = CLOCK_TIME
     black_time = CLOCK_TIME
+    last_white_sec = None
+    last_black_sec = None
     last_tick = pygame.time.get_ticks()
     time_out = None
     allPiece.empty()
     setPieces()
+
+
 turn = "white"
 inCheck = False
 mated = False
+winner_msg = None
+winner_rect = None
 squareSel = None
 selectedPiece = None
 previousPiece = None
@@ -574,15 +693,17 @@ original_row = 0
 promoting = False
 promotionPawn = None
 promotionColor = None
-running=True
-in_menu=True
+running = True
+in_menu = True
 setPieces()
+
 while running:
     mouse_pos = pygame.mouse.get_pos()
     screen.fill((141, 177, 235))
     now = pygame.time.get_ticks()
     dt = (now - last_tick) / 1000.0
     last_tick = now
+
     if in_menu:
         btn_rects = get_menu_button_rects()
         hovered = None
@@ -607,73 +728,67 @@ while running:
         pygame.display.flip()
         timer.tick(fps)
         continue
+
     if not mated and not promoting and time_out is None:
         if turn == "white":
             white_time -= dt
             if white_time <= 0:
                 white_time = 0
                 time_out = "white"
+                mated = True
+                winner_msg = hugeFont.render("Black wins on time!", True, (0, 0, 0))
+                winner_rect = winner_msg.get_rect(center=(width / 2, height / 2))
         else:
             black_time -= dt
             if black_time <= 0:
                 black_time = 0
                 time_out = "black"
-    if check(turn):
-        if not inCheck:
-            check_sound.play()
-            inCheck = True
-        if checkMate(turn):
-            mated=True
-            screen.fill((247,228,228))
-            screen.blit(rst,rstBox)
-            if turn=="white":
-                screen.blit(blackWon,endBox)
-            else:
-                screen.blit(whiteWon,endBox)
-        else:
-            draw_inner_glow(screen, (255, 0, 0), glow_thickness=75)
-            screen.blit(ch,chBox)
-    else:
-        inCheck = False
-    if time_out is not None:
-        mated = True
+                mated = True
+                winner_msg = hugeFont.render("White wins on time!", True, (0, 0, 0))
+                winner_rect = winner_msg.get_rect(center=(width / 2, height / 2))
+
+    if mated:
         screen.fill((247, 228, 228))
-        winner = "White" if time_out == "black" else "Black"
-        msg = hugeFont.render(f"{winner} wins on time!", True, (0, 0, 0))
-        msg_rect = msg.get_rect(center=(width / 2, height / 2))
-        screen.blit(msg, msg_rect)
+        screen.blit(winner_msg, winner_rect)
         screen.blit(rst, rstBox)
-    if not mated:
-        for row_index,row in enumerate(tab):
-            for col_index,square in enumerate(row):
-                screen.blit(square.surf,square.rect)
+    else:
+        if inCheck:
+            screen.blit(glow_surface, (0, 0))
+            screen.blit(ch, chBox)
+
+        for row in tab:
+            for sq in row:
+                screen.blit(sq.surf, sq.rect)
+
         for i in range(8):
-            text_surf = boardFont.render(columns[i], True, (0, 0, 0))
-            x_center = offset_x + (i * dim) + dim/2
-            text_rect = text_surf.get_rect(center=(x_center, offset_y + dim * 8 + dim * 0.5))
-            screen.blit(text_surf, text_rect)
-            text_surf = boardFont.render(rows[i], True, (0, 0, 0))
-            y_center = offset_y + (i * dim) + dim/2
-            text_rect = text_surf.get_rect(center=(offset_x - dim * 0.5, y_center))
-            screen.blit(text_surf, text_rect)
+            screen.blit(col_labels[i], col_label_rects[i])
+            screen.blit(row_labels[i], row_label_rects[i])
+
         allPiece.draw(screen)
+
+        cur_white_sec = max(0, int(white_time))
+        if cur_white_sec != last_white_sec or wt_surf is None:
+            last_white_sec = cur_white_sec
+            wt_surf = font.render(format_time(cur_white_sec), True, (0, 0, 0))
+            wt_rect = wt_surf.get_rect(bottomright=(offset_x + dim * 10, offset_y + dim * 8))
+            wt_bg_rect = wt_rect.inflate(20, 10)
+
+        cur_black_sec = max(0, int(black_time))
+        if cur_black_sec != last_black_sec or bt_surf is None:
+            last_black_sec = cur_black_sec
+            bt_surf = font.render(format_time(cur_black_sec), True, (255, 255, 255))
+            bt_rect = bt_surf.get_rect(topright=(offset_x + dim * 10, offset_y))
+            bt_bg_rect = bt_rect.inflate(20, 10)
+
         clock_bg_white = (255, 255, 255) if turn == "white" else (180, 180, 180)
         clock_bg_black = (50, 50, 50) if turn == "black" else (120, 120, 120)
-        wt_surf = font.render(format_time(white_time), True, (0, 0, 0))
-        wt_rect = wt_surf.get_rect()
-        wt_rect.bottomright = (offset_x + dim * 10, offset_y + dim * 8)
-        pygame.draw.rect(screen, clock_bg_white,
-                         wt_rect.inflate(20, 10), border_radius=8)
+        pygame.draw.rect(screen, clock_bg_white, wt_bg_rect, border_radius=8)
         screen.blit(wt_surf, wt_rect)
-        bt_surf = font.render(format_time(black_time), True, (255, 255, 255))
-        bt_rect = bt_surf.get_rect()
-        bt_rect.topright = (offset_x + dim * 10, offset_y)
-        pygame.draw.rect(screen, clock_bg_black,bt_rect.inflate(20, 10), border_radius=8)
+        pygame.draw.rect(screen, clock_bg_black, bt_bg_rect, border_radius=8)
         screen.blit(bt_surf, bt_rect)
-        if turn=="white":
-            screen.blit(whiteTurn,box)
-        else:
-            screen.blit(blackTurn,box)
+
+        screen.blit(whiteTurn if turn == "white" else blackTurn, box)
+
     for event in pygame.event.get():
         attempt_move = False
         targetCol = -1
@@ -681,51 +796,41 @@ while running:
         if event.type == pygame.QUIT:
             running = False
         elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_r:
-                if mated == True:
-                    in_menu = True
+            if event.key == pygame.K_r and mated:
+                in_menu = True
         elif event.type == pygame.MOUSEBUTTONDOWN:
             (x, y) = pygame.mouse.get_pos()
             if promoting:
-                options = ["regina", "tura", "nebun", "cal"]
-                imgs = {
-                    "white": ["Asset/white-queen.png", "Asset/white-rook.png", "Asset/white-bishop.png",
-                              "Asset/white-knight.png"],
-                    "black": ["Asset/black-queen.png", "Asset/black-rook.png", "Asset/black-bishop.png",
-                              "Asset/black-knight.png"],
-                }
                 box_x = width // 2 - 250
                 box_y = height // 2 - 80
-                for i, piece_type in enumerate(options):
+                for i, piece_type in enumerate(PROMO_OPTIONS):
                     ix = box_x + 20 + i * 115
                     iy = box_y + 65
                     if ix <= x <= ix + 80 and iy <= y <= iy + 80:
-                        img_path = imgs[promotionColor][i]
+                        img_path = PROMO_PATHS[promotionColor][i]
                         col = promotionPawn.col
                         row = promotionPawn.row
                         promotionPawn.kill()
                         newPiece = Piece(promotionColor, piece_type, img_path, col, row, offset_x, offset_y)
+                        newPiece.moved = True
                         allPiece.add(newPiece)
-                        if promotionColor == "white":
-                            turn = "black"
-                        else:
-                            turn = "white"
+                        turn = "black" if promotionColor == "white" else "white"
                         promoting = False
                         promotionPawn = None
                         promotionColor = None
+                        update_game_status()
                         break
                 continue
-            if mated==True:
+            if mated:
                 continue
-            if x >= offset_x and x < width-offset_x and y >= offset_y and y < height-offset_y:
+            if offset_x <= x < width - offset_x and offset_y <= y < height - offset_y:
                 clickedCol = int((x - offset_x) // dim)
                 clickedRow = int((y - offset_y) // dim)
-                if selectedPiece != None and not dragging:
-                    clicked_own_piece = False
-                    for p in allPiece:
-                        if p.col == clickedCol and p.row == clickedRow and p.color == turn:
-                            clicked_own_piece = True
-                            break
+                if selectedPiece is not None and not dragging:
+                    clicked_own_piece = any(
+                        p.col == clickedCol and p.row == clickedRow and p.color == turn
+                        for p in allPiece
+                    )
                     if not clicked_own_piece:
                         attempt_move = True
                         targetCol = clickedCol
@@ -739,22 +844,21 @@ while running:
                             dragging = True
                             original_col = p.col
                             original_row = p.row
-                            if squareSel != None:
+                            if squareSel is not None:
                                 squareSel.resetColor()
                             squareSel = tab[clickedRow][clickedCol]
                             squareSel.updateColor()
                             break
         elif event.type == pygame.MOUSEMOTION:
-            if dragging and selectedPiece != None:
-                mouse_x, mouse_y = pygame.mouse.get_pos()
-                selectedPiece.rect.center = (mouse_x, mouse_y)
+            if dragging and selectedPiece is not None:
+                selectedPiece.rect.center = pygame.mouse.get_pos()
         elif event.type == pygame.MOUSEBUTTONUP:
-            if dragging and selectedPiece != None:
+            if dragging and selectedPiece is not None:
                 dragging = False
                 (x, y) = pygame.mouse.get_pos()
-                if x >= offset_x and x < width-offset_x and y >= offset_y and y < height-offset_y:
+                if offset_x <= x < width - offset_x and offset_y <= y < height - offset_y:
                     releasedCol = int((x - offset_x) // dim)
-                    releasedRow = (int((y - offset_y) // dim))
+                    releasedRow = int((y - offset_y) // dim)
                     if releasedCol == original_col and releasedRow == original_row:
                         selectedPiece.updatePosition()
                     else:
@@ -766,23 +870,42 @@ while running:
                     selectedPiece.row = original_row
                     selectedPiece.updatePosition()
                     selectedPiece = None
-                    if squareSel != None:
+                    if squareSel is not None:
                         squareSel.resetColor()
                         squareSel = None
         elif event.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED):
-                        width, height = screen.get_size()  # works for both
-                        rebuild_layout()
-        if attempt_move and selectedPiece != None:
+            width, height = screen.get_size()
+            rebuild_layout()
+
+        if attempt_move and selectedPiece is not None:
             if checkMove(selectedPiece, targetCol, targetRow):
+                castling_rook = None
+                if selectedPiece.piece_type == "rege" and abs(targetCol - original_col) == 2:
+                    castling_rook = get_castling_rook(selectedPiece, targetCol, targetRow)
+
                 captured = None
                 for p in allPiece:
                     if p.col == targetCol and p.row == targetRow and p != selectedPiece:
                         captured = p
                         break
+
+                if selectedPiece.piece_type == "pion" and original_col != targetCol and captured is None:
+                    for p in allPiece:
+                        if (
+                            p.piece_type == "pion"
+                            and p.color != turn
+                            and p.moved
+                            and p.col == targetCol
+                            and p.row == original_row
+                        ):
+                            captured = p
+                            break
+
                 if captured:
                     captured.kill()
                 selectedPiece.col = targetCol
                 selectedPiece.row = targetRow
+
                 if check(turn):
                     selectedPiece.col = original_col
                     selectedPiece.row = original_row
@@ -790,48 +913,41 @@ while running:
                     if captured:
                         allPiece.add(captured)
                     selectedPiece = None
-                    if squareSel != None:
+                    if squareSel is not None:
                         squareSel.resetColor()
                         squareSel = None
                     continue
-                enPassant = False
-                if selectedPiece.piece_type == "pion" and original_col != targetCol and captured is None:
-                    enPassant = True
+
+                if castling_rook is not None:
+                    castling_rook.col = 3 if targetCol == original_col - 2 else 5
+                    castling_rook.moved = True
+                    castling_rook.updatePosition()
+
                 selectedPiece.updatePosition()
                 move_sound.play()
+
+                if previousPiece is not None and previousPiece.piece_type == "pion":
+                    previousPiece.moved = False
+
+                if selectedPiece.piece_type == "pion" and abs(targetRow - original_row) == 2:
+                    selectedPiece.moved = True
+                elif selectedPiece.piece_type in ("rege", "tura"):
+                    selectedPiece.moved = True
+
+                previousPiece = selectedPiece
+
                 if selectedPiece.piece_type == "pion":
                     if (selectedPiece.color == "white" and selectedPiece.row == 0) or (selectedPiece.color == "black" and selectedPiece.row == 7):
                         promoting = True
                         promotionPawn = selectedPiece
                         promotionColor = selectedPiece.color
-                if selectedPiece.piece_type == "rege" or selectedPiece.piece_type == "tura":
-                    selectedPiece.moved = True
-                if previousPiece != None and previousPiece.piece_type == "pion":
-                    previousPiece.moved = False
-                previousPiece = selectedPiece
+
                 if not promoting:
-                    if turn == "white":
-                        turn = "black"
-                        for p in allPiece:
-                            if p.color == "black" and p.row == targetRow and p.col == targetCol:
-                                p.kill()
-                        if enPassant:
-                            for p in allPiece:
-                                if p.col == targetCol and p.row == targetRow + 1:
-                                    p.kill()
-                                    break
-                    else:
-                        turn = "white"
-                        for p in allPiece:
-                            if p.color == "white" and p.row == targetRow and p.col == targetCol:
-                                p.kill()
-                        if enPassant:
-                            for p in allPiece:
-                                if p.col == targetCol and p.row == targetRow - 1:
-                                    p.kill()
-                                    break
+                    turn = "black" if turn == "white" else "white"
+                    update_game_status()
+
                 selectedPiece = None
-                if squareSel != None:
+                if squareSel is not None:
                     squareSel.resetColor()
                     squareSel = None
             else:
@@ -839,9 +955,12 @@ while running:
                 selectedPiece.row = original_row
                 selectedPiece.updatePosition()
                 selectedPiece = None
-                if squareSel != None:
+                if squareSel is not None:
                     squareSel.resetColor()
                     squareSel = None
+
     if promoting:
         drawPromotionMenu(promotionColor)
+
     pygame.display.flip()
+    timer.tick(fps)

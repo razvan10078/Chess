@@ -1,0 +1,23 @@
+# Compiled executables
+/bot
+/bot.exe
+/chess
+/chess.exe
+
+# Build & engine files (ignored for now)
+/Makefile
+/bot-files/
+
+# PyInstaller artifacts
+/build/
+/dist/
+*.spec
+
+# Python & virtual environment
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyCharm
+.idea/
